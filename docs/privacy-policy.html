@@ -53,15 +53,19 @@
 <h3>（2）AI 分類のためにサーバーに送信されるデータ</h3>
 <p>ユーザーがチャット入力欄に投稿した自然文を AI が分類するため、以下の情報が開発者の運用する中継サーバー（Vercel 上。移行期間中、旧バージョンのアプリは Railway 上の同じサーバーを使用）に送信されます：</p>
 <ul>
-  <li>ユーザーが入力した自然文テキスト</li>
-  <li>直近のチャット会話の数件（文脈窓）</li>
-  <li>直近に保存したエントリの参照情報（タイトル・カテゴリ・ID）</li>
-  <li>開いている習慣・買い物・タスク・Wishlist のタイトル一覧（既存項目の完了報告を認識するため）</li>
+  <li>ユーザーが入力した自然文テキスト（体調に関する入力も含みます。確認質問への返答時は、元の入力と返答をつなげたもの）</li>
+  <li>開いている習慣・買い物・タスク・Wishlist のタイトルと ID の一覧（既存項目の完了報告を認識するため）</li>
+  <li>直近に保存した項目（最大 5 件）のタイトル・カテゴリ・期日などの最小限の情報と、メモ・自由ログ本文の先頭 40 文字（体調メモは除きます）</li>
+  <li>直近の会話の役割と時刻（発話本文は送信しません）</li>
+  <li>直前（5 分以内）に保存した項目の元の入力文（訂正かどうかを判定するため）と、保存済みの項目のカテゴリを変更するときの元の入力文（いずれも体調メモの場合を含みます）</li>
+  <li>作成したカスタムカテゴリの名前・目的・例文</li>
+  <li>現在時刻と UTC との時差、表示言語</li>
 </ul>
 <p>中継サーバーはリクエストを受け取った後、AI サービス（Google Gemini、OpenAI）に転送し、結果をユーザーの端末に返します。<strong>中継サーバーではリクエスト本文を永続化しません</strong>。氏名、メールアドレス、位置情報、その他の個人を特定できる情報は送信されません。</p>
-<h3>（2-2）リンクプレビューのためにサーバーに送信されるデータ</h3>
-<p>Wishlist に保存した記事・動画・音声の URL について、タイトル・説明・サムネイルを表示するため、その <strong>URL のみ</strong>を中継サーバーに送信し、中継サーバーがそのページを取得します。項目のタイトルやメモは送信しません。URL の <code>#</code> 以降は常に除去し、認証トークンやパスワードなど秘密情報を含むと思われる URL は送信しません。</p>
 <p>AI プロバイダー（Google、OpenAI）側では、サービスの改善や不正利用の検出を目的として、各社のポリシーに従って一定期間ログが保持されることがあります。詳細は各プロバイダーの利用規約およびプライバシーポリシーをご確認ください。</p>
+
+<h3>（2-2）リンクプレビューのためにサーバーに送信されるデータ</h3>
+<p>Wishlist に保存した記事・動画・音声の URL について、タイトル・説明・サムネイルを表示するため、その <strong>URL のみ</strong>を中継サーバーに送信し、中継サーバーがそのページを取得します。項目のタイトルやメモは送信しません。URL の <code>#</code> 以降は常に除去し、認証トークンやパスワードなど秘密情報を含むと思われる URL は送信しません（この除外はバージョン 1.2.3 以降。それ以前のバージョンでは URL 全体が送信されます。いずれも中継サーバーは URL を保存しません）。プレビューのサムネイル画像は、端末がそのサイトから直接読み込みます。</p>
 
 <h3>（3）サーバー側アクセスログ</h3>
 <p>ホスティング事業者（Vercel、移行期間中は Railway も）の標準仕様により、以下のメタデータがアクセスログとして短期間保持されます：</p>
@@ -70,13 +74,15 @@
   <li>リクエスト日時</li>
   <li>HTTP ステータスコード</li>
   <li>エンドポイントパス</li>
+  <li>リンクプレビュー対象 URL のホスト名（ドメインのみ。パスやクエリは含みません）</li>
 </ul>
 <p>これらは障害調査および不正アクセス検知のためにのみ参照され、外部に提供することはありません。</p>
 <p>また、過剰なリクエストを防ぐレート制限と AI 利用料の上限管理のため、以下を Upstash（Redis）に保存します：</p>
 <ul>
-  <li>IP アドレスを鍵付きハッシュで変換した値（元の IP アドレスは保存しません）と直近のリクエスト回数 — 数分以内に自動削除</li>
-  <li>月ごとの AI 利用量の集計（推定料金・トークン数・使用モデル・日時のみ。入力内容や IP アドレスは含みません） — 約 40 日で自動削除</li>
+  <li>IP アドレスを鍵付きハッシュで変換した値（元の IP アドレスは保存しません）と直近のリクエスト時刻 — 最後のリクエストから約 1 分で自動削除</li>
+  <li>月ごとの AI 利用量の集計（推定料金・トークン数・使用モデル・日時と、リクエストごとに生成されるランダムな ID のみ。入力内容や IP アドレスは含みません） — その月の最後の記録から 40 日後に自動削除（概ね翌々月中）</li>
 </ul>
+<p>移行期間中の Railway 上のサーバーは、同じ利用量の集計（入力内容・IP アドレスなし）を Railway のディスクに保存し、Railway のサービス停止時に削除します。</p>
 
 <h3>（4）収集しない情報</h3>
 <p>本アプリは以下の情報を収集しません：</p>
@@ -106,6 +112,7 @@
 <ul>
   <li><strong>ローカルデータ</strong>: 端末の SQLite データベースに保存されます。本アプリを削除するとデータも削除されます。</li>
   <li><strong>中継サーバー</strong>: AI 分類のリクエスト本文は永続化されません。</li>
+  <li><strong>レート制限・利用量</strong>: 上記 1.(3) のとおり Upstash に保存され、自動削除されます。</li>
   <li><strong>第三者 AI</strong>: 送信先である Google および OpenAI のデータ保持ポリシーに従います。</li>
 </ul>
 
@@ -163,15 +170,19 @@
 <h3>(2) Data Sent to the Server for AI Classification</h3>
 <p>To classify your free-form input into the correct category, the following is sent to the Developer's relay server (hosted on Vercel; during the migration period, older versions of the App use the same server hosted on Railway):</p>
 <ul>
-  <li>The natural-language text you entered</li>
-  <li>A few of the most recent chat turns (context window)</li>
-  <li>References (title, category, id) to recently saved entries</li>
-  <li>Titles of currently open habits, shopping items, tasks, and wishlist items (so the AI can recognize completion reports for existing items)</li>
+  <li>The natural-language text you entered (including health-related input; when answering a follow-up question, the original input joined with your answer)</li>
+  <li>Titles and IDs of currently open habits, shopping items, tasks, and wishlist items (so the AI can recognize completion reports for existing items)</li>
+  <li>Minimal details (title, category, due date, etc.) of up to 5 recently saved items, and the first 40 characters of memo / free-log text (health notes are excluded)</li>
+  <li>The roles and times of recent chat turns (message text is not sent)</li>
+  <li>The original input of the item saved just before (within 5 minutes, to detect corrections), and the original input of a saved item when you change its category (both may include health notes)</li>
+  <li>Names, purposes, and examples of custom categories you created</li>
+  <li>The current time, UTC offset, and display language</li>
 </ul>
 <p>The relay server forwards the request to AI services (Google Gemini, OpenAI) and returns the result to your device. <strong>The relay server does not persist the request body.</strong> Names, email addresses, location data, and other personally identifiable information are not sent.</p>
-<h3>(2-2) Data Sent to the Server for Link Previews</h3>
-<p>To show the title, description, and thumbnail of articles, videos, and audio saved to your Wishlist, <strong>only the URL</strong> is sent to the relay server, which then fetches that page. Item titles and notes are not sent. Anything after <code>#</code> in the URL is always removed, and URLs that appear to contain secrets (such as authentication tokens or passwords) are not sent.</p>
 <p>The AI providers (Google, OpenAI) may retain logs for a limited period according to their own policies, for the purpose of service improvement and abuse detection. Please refer to each provider's terms of service and privacy policy for details.</p>
+
+<h3>(2-2) Data Sent to the Server for Link Previews</h3>
+<p>To show the title, description, and thumbnail of articles, videos, and audio saved to your Wishlist, <strong>only the URL</strong> is sent to the relay server, which then fetches that page. Item titles and notes are not sent. Anything after <code>#</code> in the URL is always removed, and URLs that appear to contain secrets (such as authentication tokens or passwords) are not sent (this filtering applies from version 1.2.3; earlier versions send the full URL; in either case the relay server does not store the URL). Preview thumbnails are loaded by your device directly from the linked site.</p>
 
 <h3>(3) Server-side Access Logs</h3>
 <p>By default behavior of the hosting provider (Vercel, and Railway during the migration period), the following access-log metadata is retained for a short period:</p>
@@ -180,13 +191,15 @@
   <li>Request timestamp</li>
   <li>HTTP status code</li>
   <li>Endpoint path</li>
+  <li>For link previews, the host name of the URL (domain only; no path or query)</li>
 </ul>
 <p>These are used only for incident investigation and abuse detection. They are not shared with third parties.</p>
 <p>In addition, for rate limiting and to cap AI usage costs, the following is stored in Upstash (Redis):</p>
 <ul>
-  <li>A keyed hash of your IP address (the IP address itself is not stored) and your recent request count — deleted automatically within a few minutes</li>
-  <li>Monthly AI usage totals (estimated cost, token counts, model used, and timestamps only; no input content or IP addresses) — deleted automatically after about 40 days</li>
+  <li>A keyed hash of your IP address (the IP address itself is not stored) and the times of your recent requests — deleted automatically about one minute after your last request</li>
+  <li>Monthly AI usage totals (estimated cost, token counts, model used, timestamps, and a random per-request ID only; no input content or IP addresses) — deleted automatically 40 days after the last record of that month (typically during the second month after)</li>
 </ul>
+<p>During the migration period, the Railway-hosted server keeps the same usage records (no input content or IP addresses) on Railway's disk; they are deleted when the Railway service is shut down.</p>
 
 <h3>(4) What We Do Not Collect</h3>
 <p>The App does not collect:</p>
@@ -216,6 +229,7 @@
 <ul>
   <li><strong>Local Data</strong>: Stored in the device's SQLite database. Data is deleted when you uninstall the App.</li>
   <li><strong>Relay Server</strong>: AI classification request bodies are not persisted.</li>
+  <li><strong>Rate limiting / usage totals</strong>: Stored in Upstash and deleted automatically, as described in 1.(3) above.</li>
   <li><strong>Third-party AI</strong>: Data is retained per Google and OpenAI's own policies.</li>
 </ul>
 
