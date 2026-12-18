@@ -54,14 +54,14 @@
 <p>ユーザーがチャット入力欄に投稿した自然文を AI が分類するため、以下の情報が開発者の運用する中継サーバー（Vercel 上。移行期間中、旧バージョンのアプリは Railway 上の同じサーバーを使用）に送信されます：</p>
 <ul>
   <li>ユーザーが入力した自然文テキスト（体調に関する入力も含みます。確認質問への返答時は、元の入力と返答をつなげたもの）</li>
-  <li>開いている習慣・買い物・タスク・Wishlist のタイトルと ID の一覧（既存項目の完了報告を認識するため）</li>
-  <li>直近に保存した項目（最大 5 件）のタイトル・カテゴリ・期日などの最小限の情報と、メモ・自由ログ本文の先頭 40 文字（体調メモは除きます）</li>
+  <li>習慣の名前・別名、未完了の買い物・タスク・Wishlist のタイトルと ID の一覧（既存項目の完了報告を認識するため）</li>
+  <li>直近に保存した項目（最大 5 件）のタイトル・カテゴリ・期日などの最小限の情報と、メモ・自由ログ本文の先頭 40 文字、確認待ちの項目のタイトル（いずれも体調メモは除きます）</li>
   <li>直近の会話の役割と時刻（発話本文は送信しません）</li>
   <li>直前（5 分以内）に保存した項目の元の入力文（訂正かどうかを判定するため）と、保存済みの項目のカテゴリを変更するときの元の入力文（いずれも体調メモの場合を含みます）</li>
   <li>作成したカスタムカテゴリの名前・目的・例文</li>
-  <li>現在時刻と UTC との時差、表示言語</li>
+  <li>現在時刻と UTC との時差、表示言語、押したボタン・選んだカテゴリ、AI モデルの設定</li>
 </ul>
-<p>中継サーバーはリクエストを受け取った後、AI サービス（Google Gemini、OpenAI）に転送し、結果をユーザーの端末に返します。<strong>中継サーバーではリクエスト本文を永続化しません</strong>。氏名、メールアドレス、位置情報、その他の個人を特定できる情報は送信されません。</p>
+<p>中継サーバーはリクエストを受け取った後、AI サービス（Google Gemini、OpenAI）に転送し、結果をユーザーの端末に返します。<strong>中継サーバーではリクエスト本文を永続化しません</strong>。本アプリが氏名、メールアドレス、位置情報などの個人を特定できる情報を自動的に付加して送信することはありません（ユーザーが入力文に含めた場合を除きます）。</p>
 <p>AI プロバイダー（Google、OpenAI）側では、サービスの改善や不正利用の検出を目的として、各社のポリシーに従って一定期間ログが保持されることがあります。詳細は各プロバイダーの利用規約およびプライバシーポリシーをご確認ください。</p>
 
 <h3>（2-2）リンクプレビューのためにサーバーに送信されるデータ</h3>
@@ -74,8 +74,8 @@
   <li>リクエスト日時</li>
   <li>HTTP ステータスコード</li>
   <li>エンドポイントパス</li>
-  <li>リンクプレビュー対象 URL のホスト名（ドメインのみ。パスやクエリは含みません）</li>
 </ul>
+<p>また、中継サーバー自身のログに、リンクプレビュー対象 URL のホスト名（ドメインのみ。パスやクエリは含みません）を記録します。</p>
 <p>これらは障害調査および不正アクセス検知のためにのみ参照され、外部に提供することはありません。</p>
 <p>また、過剰なリクエストを防ぐレート制限と AI 利用料の上限管理のため、以下を Upstash（Redis）に保存します：</p>
 <ul>
@@ -171,14 +171,14 @@
 <p>To classify your free-form input into the correct category, the following is sent to the Developer's relay server (hosted on Vercel; during the migration period, older versions of the App use the same server hosted on Railway):</p>
 <ul>
   <li>The natural-language text you entered (including health-related input; when answering a follow-up question, the original input joined with your answer)</li>
-  <li>Titles and IDs of currently open habits, shopping items, tasks, and wishlist items (so the AI can recognize completion reports for existing items)</li>
-  <li>Minimal details (title, category, due date, etc.) of up to 5 recently saved items, and the first 40 characters of memo / free-log text (health notes are excluded)</li>
+  <li>Names and aliases of habits, and titles and IDs of open shopping items, tasks, and wishlist items (so the AI can recognize completion reports for existing items)</li>
+  <li>Minimal details (title, category, due date, etc.) of up to 5 recently saved items, and the first 40 characters of memo / free-log text, and titles of items awaiting your confirmation (health notes are excluded)</li>
   <li>The roles and times of recent chat turns (message text is not sent)</li>
   <li>The original input of the item saved just before (within 5 minutes, to detect corrections), and the original input of a saved item when you change its category (both may include health notes)</li>
   <li>Names, purposes, and examples of custom categories you created</li>
-  <li>The current time, UTC offset, and display language</li>
+  <li>The current time, UTC offset, display language, the button or category you chose, and your AI model setting</li>
 </ul>
-<p>The relay server forwards the request to AI services (Google Gemini, OpenAI) and returns the result to your device. <strong>The relay server does not persist the request body.</strong> Names, email addresses, location data, and other personally identifiable information are not sent.</p>
+<p>The relay server forwards the request to AI services (Google Gemini, OpenAI) and returns the result to your device. <strong>The relay server does not persist the request body.</strong> The App does not automatically attach names, email addresses, location data, or other personally identifiable information (unless you include them in your input).</p>
 <p>The AI providers (Google, OpenAI) may retain logs for a limited period according to their own policies, for the purpose of service improvement and abuse detection. Please refer to each provider's terms of service and privacy policy for details.</p>
 
 <h3>(2-2) Data Sent to the Server for Link Previews</h3>
@@ -191,8 +191,8 @@
   <li>Request timestamp</li>
   <li>HTTP status code</li>
   <li>Endpoint path</li>
-  <li>For link previews, the host name of the URL (domain only; no path or query)</li>
 </ul>
+<p>The relay server's own logs also record the host name (domain only; no path or query) of URLs fetched for link previews.</p>
 <p>These are used only for incident investigation and abuse detection. They are not shared with third parties.</p>
 <p>In addition, for rate limiting and to cap AI usage costs, the following is stored in Upstash (Redis):</p>
 <ul>
